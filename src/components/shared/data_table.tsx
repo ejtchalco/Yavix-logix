@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 export type Columna<T> = {
   clave: string
