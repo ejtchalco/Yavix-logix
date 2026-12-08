@@ -21,8 +21,8 @@ export function BarcodeScannerInput({
   const [valor, setValor] = React.useState("")
 
   React.useEffect(() => {
-    inputRef.current?.focus()
-  }, [])
+    if (!disabled) inputRef.current?.focus()
+  }, [disabled])
 
   function manejarTecla(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== "Enter") return
@@ -45,6 +45,7 @@ export function BarcodeScannerInput({
       placeholder={placeholder}
       disabled={disabled}
       autoComplete="off"
+      aria-label="Escáner de código de barras"
       className={cn(
         "h-12 w-full font-mono text-lg tabular-nums focus-visible:ring-2 focus-visible:ring-indigo-600",
         className
