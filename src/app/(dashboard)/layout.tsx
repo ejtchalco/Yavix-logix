@@ -8,7 +8,7 @@ export default function DashboardLayout({
 }: {
   children: ReactNode;
 }) {
-  // Rol temporal para comprobar el menú.
+  // MOCK: rol fijo para probar el menú. Reemplazar por el rol de la sesión (Tarea 3, login).
   const rol: Rol = "COMPRAS";
 
   return (
