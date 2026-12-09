@@ -13,7 +13,7 @@ const unidadesMock: UnidadFisica[] = [
     ubicacionId: "UIO-01-A-03",
     fechaIngreso: "2026-11-10",
     fechaFinGarantia: null,
-    costoAdquisicion: 420,
+    costoAdquisicion: 680,
   },
   {
     id: "uni-002",
@@ -25,7 +25,7 @@ const unidadesMock: UnidadFisica[] = [
     ubicacionId: "UIO-01-A-03",
     fechaIngreso: "2026-11-10",
     fechaFinGarantia: null,
-    costoAdquisicion: 420,
+    costoAdquisicion: 680,
   },
   {
     id: "uni-003",
@@ -61,7 +61,7 @@ const unidadesMock: UnidadFisica[] = [
     ubicacionId: null,
     fechaIngreso: "2026-10-02",
     fechaFinGarantia: "2027-12-01",
-    costoAdquisicion: 650,
+    costoAdquisicion: 340,
   },
   {
     id: "uni-006",
@@ -73,7 +73,7 @@ const unidadesMock: UnidadFisica[] = [
     ubicacionId: "GYE-01-C-02",
     fechaIngreso: "2026-09-15",
     fechaFinGarantia: "2027-09-15",
-    costoAdquisicion: 650,
+    costoAdquisicion: 340,
   },
   {
     id: "uni-007",
@@ -85,7 +85,7 @@ const unidadesMock: UnidadFisica[] = [
     ubicacionId: null,
     fechaIngreso: "2026-08-20",
     fechaFinGarantia: "2027-08-20",
-    costoAdquisicion: 420,
+    costoAdquisicion: 680,
   },
   {
     id: "uni-008",
