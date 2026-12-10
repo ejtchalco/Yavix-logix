@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Lock, Mail } from "lucide-react";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { esquemaLogin, type DatosLogin } from "./schema";
+import { iniciarSesion } from "./actions";
 
 const PASOS: string[] = ["Recepción", "Inventario", "Pedido", "Despacho"];
 
@@ -38,17 +39,17 @@ function LogoYavix({ tamano }: { tamano: number }) {
 }
 
 export default function PaginaLogin() {
-  const router = useRouter();
+  const [errorServidor, setErrorServidor] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<DatosLogin>({ resolver: zodResolver(esquemaLogin) });
 
-  function alEnviar(datos: DatosLogin) {
-    // Sesión simulada: guardamos el correo en una cookie de prueba
-    document.cookie = `sesion_simulada=${encodeURIComponent(datos.correo)}; path=/`;
-    router.push("/");
+  async function alEnviar(datos: DatosLogin) {
+    setErrorServidor(null);
+    const resultado = await iniciarSesion(datos);
+    setErrorServidor(resultado.error);
   }
 
   return (
@@ -188,12 +189,18 @@ export default function PaginaLogin() {
               )}
             </div>
 
+            {errorServidor && (
+              <p role="alert" className="text-sm text-destructive">
+                {errorServidor}
+              </p>
+            )}
+
             <Button
               type="submit"
               disabled={isSubmitting}
               className="h-10 w-full bg-[#185FA5] text-base text-white hover:bg-[#0C447C]"
             >
-              Ingresar
+              {isSubmitting ? "Ingresando..." : "Ingresar"}
             </Button>
           </form>
         </section>
