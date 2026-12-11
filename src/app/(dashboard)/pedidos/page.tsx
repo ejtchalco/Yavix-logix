@@ -1,8 +1,15 @@
-export default function PedidosPage() {
-  return (
-    <div className="space-y-2">
-      <h1 className="text-2xl font-semibold text-slate-900">Pedidos</h1>
-      <p className="text-sm text-slate-600">Módulo en construcción</p>
-    </div>
-  );
+
+import { redirect } from "next/navigation";
+import { obtenerRolActual } from "@/lib/session";
+import { puedeVerModulo } from "@/lib/permissions";
+import PedidosClient from "./pedidos-client";
+
+export default async function PedidosPage() {
+  const rol = await obtenerRolActual();
+
+  if (!rol || !puedeVerModulo(rol, "pedidos")) {
+    redirect("/login");
+  }
+
+  return <PedidosClient />;
 }
