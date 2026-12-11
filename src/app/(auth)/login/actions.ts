@@ -43,3 +43,10 @@ export async function iniciarSesion(
 
   redirect("/catalogo");
 }
+
+// Cierra la sesión: borra la cookie del rol y vuelve al login.
+export async function cerrarSesion(): Promise<void> {
+  const almacen = await cookies();
+  almacen.delete(NOMBRE_COOKIE_ROL);
+  redirect("/login");
+}
