@@ -147,7 +147,7 @@ export function AdminUsuarios({ usuariosIniciales }: Props) {
             <Label htmlFor="rol">Rol</Label>
             <select
               id="rol"
-              className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
+              className="h-11 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
               {...register("rol")}
             >
               {ROLES.map((rol) => (
