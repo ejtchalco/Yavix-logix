@@ -1,34 +1,51 @@
-
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { useRol } from "@/lib/rol-context";
+import { puedeVerModulo } from "@/lib/permissions";
+import {
+  EstadoChip,
+  type EstadoChipValor,
+} from "@/components/shared/estado_chip";
 
 type ReporteId = "R1" | "R2" | "R3" | "R4" | "R5";
-type Valor = string | number;
+type Valor = string | number | boolean;
 
 type Fila = Record<string, Valor> & {
   _fecha: string;
-  _filtro: string;
+};
+
+type Columna = {
+  clave: string;
+  titulo: string;
+  codigo?: boolean;
+  derecha?: boolean;
+};
+
+type Filtro = {
+  clave: string;
+  etiqueta: string;
+  opciones: { valor: string; etiqueta: string }[];
 };
 
 type Reporte = {
   id: ReporteId;
   titulo: string;
   descripcion: string;
-  columnas: { clave: string; titulo: string; codigo?: boolean; derecha?: boolean }[];
-  filtroLabel: string;
-  filtroOpciones: string[];
+  columnas: Columna[];
+  filtros: Filtro[];
+  mostrarFechas?: boolean;
   datos: Fila[];
 };
 
+// MOCK: datos de demostración para los cinco reportes.
+// Los SKU y números de serie se alinean con los servicios de productos e inventario.
+// Estos datos no sustituyen la conexión con la base de datos.
 const reportes: Reporte[] = [
   {
     id: "R1",
     titulo: "Inventario Valorizado y Stock por Bodega",
     descripcion: "Existencias, disponibilidad y valoración del inventario.",
-    filtroLabel: "Categoría",
-    filtroOpciones: ["Equipos", "Accesorios"],
     columnas: [
       { clave: "sku", titulo: "SKU", codigo: true },
       { clave: "nombre", titulo: "Producto" },
@@ -43,20 +60,68 @@ const reportes: Reporte[] = [
       { clave: "costoUnitarioRef", titulo: "Costo unitario", derecha: true },
       { clave: "valorTotal", titulo: "Valor total", derecha: true },
     ],
-    datos: [
+    filtros: [
       {
-        sku: "SKU-001", nombre: "Laptop empresarial", marca: "Lenovo",
-        tipo: "Serializado", bodega: "BOD-UIO-01", stockDisponible: 12,
-        stockReservado: 2, stockEnTransito: 1, stockMinimo: 5,
-        estadoAlerta: "Normal", costoUnitarioRef: "$650.00",
-        valorTotal: "$9,750.00", _fecha: "2026-12-10", _filtro: "Equipos",
+        clave: "bodegaId",
+        etiqueta: "Bodega",
+        opciones: [
+          { valor: "bod-001", etiqueta: "BOD-UIO-01" },
+          { valor: "bod-002", etiqueta: "BOD-GYE-01" },
+        ],
       },
       {
-        sku: "SKU-002", nombre: "Mouse inalámbrico", marca: "Logitech",
-        tipo: "Accesorio", bodega: "BOD-GYE-01", stockDisponible: 3,
-        stockReservado: 1, stockEnTransito: 0, stockMinimo: 10,
-        estadoAlerta: "Stock bajo", costoUnitarioRef: "$12.00",
-        valorTotal: "$48.00", _fecha: "2026-12-09", _filtro: "Accesorios",
+        clave: "categoria",
+        etiqueta: "Categoría",
+        opciones: [
+          { valor: "Celulares", etiqueta: "Celulares" },
+          { valor: "Accesorios", etiqueta: "Accesorios" },
+        ],
+      },
+      {
+        clave: "soloBajoMinimo",
+        etiqueta: "Solo bajo mínimo",
+        opciones: [
+          { valor: "true", etiqueta: "Sí" },
+          { valor: "false", etiqueta: "No" },
+        ],
+      },
+    ],
+    datos: [
+      {
+        sku: "CEL-SAM-S24-256",
+        nombre: "Samsung Galaxy S24 256GB Negro",
+        marca: "Samsung",
+        tipo: "Serializado",
+        categoria: "Celulares",
+        bodega: "BOD-UIO-01",
+        bodegaId: "bod-001",
+        stockDisponible: 12,
+        stockReservado: 2,
+        stockEnTransito: 1,
+        stockMinimo: 5,
+        estadoAlerta: "Normal",
+        costoUnitarioRef: "$680.00",
+        valorTotal: "$10,200.00",
+        soloBajoMinimo: false,
+        _fecha: "2026-12-10",
+      },
+      {
+        sku: "ACC-ANK-CHG-65W",
+        nombre: "Cargador Anker USB-C GaN 65W",
+        marca: "Anker",
+        tipo: "Accesorio",
+        categoria: "Accesorios",
+        bodega: "BOD-GYE-01",
+        bodegaId: "bod-002",
+        stockDisponible: 3,
+        stockReservado: 1,
+        stockEnTransito: 0,
+        stockMinimo: 10,
+        estadoAlerta: "Stock bajo",
+        costoUnitarioRef: "$18.50",
+        valorTotal: "$55.50",
+        soloBajoMinimo: true,
+        _fecha: "2026-12-09",
       },
     ],
   },
@@ -64,8 +129,7 @@ const reportes: Reporte[] = [
     id: "R2",
     titulo: "Compras, Recepciones y Cumplimiento de Proveedores",
     descripcion: "Seguimiento de órdenes de compra y recepciones.",
-    filtroLabel: "Estado",
-    filtroOpciones: ["APROBADA", "PARCIAL", "COMPLETADA", "CERRADA_PARCIAL"],
+    mostrarFechas: true,
     columnas: [
       { clave: "codigoOC", titulo: "Código OC", codigo: true },
       { clave: "fechaCreacion", titulo: "Fecha" },
@@ -78,20 +142,62 @@ const reportes: Reporte[] = [
       { clave: "montoTotalOrdenado", titulo: "Monto ordenado", derecha: true },
       { clave: "montoRecibido", titulo: "Monto recibido", derecha: true },
     ],
-    datos: [
+    filtros: [
       {
-        codigoOC: "OC-2026-0001", fechaCreacion: "2026-12-08",
-        proveedor: "TecnoDistribuciones", bodegaDestino: "BOD-UIO-01",
-        estado: "COMPLETADA", unidadesOrdenadas: 20, unidadesRecibidas: 20,
-        porcentajeCumplimiento: "100%", montoTotalOrdenado: "$8,500.00",
-        montoRecibido: "$8,500.00", _fecha: "2026-12-08", _filtro: "COMPLETADA",
+        clave: "proveedorId",
+        etiqueta: "Proveedor",
+        opciones: [
+          { valor: "prov-004", etiqueta: "TecnoGuayas Mayorista S.A." },
+          { valor: "prov-001", etiqueta: "Importadora Andina Tech S.A." },
+        ],
       },
       {
-        codigoOC: "OC-2026-0002", fechaCreacion: "2026-12-10",
-        proveedor: "Importadora Andina", bodegaDestino: "BOD-GYE-01",
-        estado: "PARCIAL", unidadesOrdenadas: 15, unidadesRecibidas: 8,
-        porcentajeCumplimiento: "53%", montoTotalOrdenado: "$4,200.00",
-        montoRecibido: "$2,240.00", _fecha: "2026-12-10", _filtro: "PARCIAL",
+        clave: "bodegaDestinoId",
+        etiqueta: "Bodega destino",
+        opciones: [
+          { valor: "bod-001", etiqueta: "BOD-UIO-01" },
+          { valor: "bod-002", etiqueta: "BOD-GYE-01" },
+        ],
+      },
+      {
+        clave: "estado",
+        etiqueta: "Estado",
+        opciones: [
+          { valor: "APROBADA", etiqueta: "APROBADA" },
+          { valor: "CERRADA_PARCIAL", etiqueta: "CERRADA_PARCIAL" },
+        ],
+      },
+    ],
+    datos: [
+      {
+        codigoOC: "OC-2026-0001",
+        fechaCreacion: "2026-12-08",
+        proveedor: "TecnoGuayas Mayorista S.A.",
+        proveedorId: "prov-004",
+        bodegaDestino: "BOD-UIO-01",
+        bodegaDestinoId: "bod-001",
+        estado: "APROBADA",
+        unidadesOrdenadas: 20,
+        unidadesRecibidas: 20,
+        porcentajeCumplimiento: "100%",
+        montoTotalOrdenado: "$8,500.00",
+        montoRecibido: "$8,500.00",
+        _fecha: "2026-12-08",
+      },
+      {
+        codigoOC: "OC-2026-0002",
+        fechaCreacion: "2026-12-10",
+        proveedor: "Importadora Andina Tech S.A.",
+        proveedorId: "prov-001",
+        bodegaDestino: "BOD-GYE-01",
+        bodegaDestinoId: "bod-002",
+        estado: "CERRADA_PARCIAL",
+        unidadesOrdenadas: 15,
+        unidadesRecibidas: 8,
+        porcentajeCumplimiento: "53%",
+        montoTotalOrdenado: "$4,200.00",
+        montoRecibido: "$2,240.00",
+        _fecha: "2026-12-10",
       },
     ],
   },
@@ -99,8 +205,7 @@ const reportes: Reporte[] = [
     id: "R3",
     titulo: "Despachos, Ventas y SLA de Preparación",
     descripcion: "Tiempos de preparación, despachos y márgenes de venta.",
-    filtroLabel: "Transportista",
-    filtroOpciones: ["Servientrega", "Tramaco"],
+    mostrarFechas: true,
     columnas: [
       { clave: "codigoPedido", titulo: "Pedido", codigo: true },
       { clave: "fechaCreacion", titulo: "Creación" },
@@ -117,26 +222,70 @@ const reportes: Reporte[] = [
       { clave: "costoMercaderia", titulo: "Costo", derecha: true },
       { clave: "margenBruto", titulo: "Margen", derecha: true },
     ],
-    datos: [
+    filtros: [
       {
-        codigoPedido: "PED-2026-0001", fechaCreacion: "2026-12-09",
-        fechaInicioPreparacion: "2026-12-09", fechaDespacho: "2026-12-09",
-        tiempoPreparacionMinutos: 35, tiempoTotalHoras: 2,
-        bodega: "BOD-UIO-01", operadorResponsable: "Operador 01",
-        transportista: "Servientrega", guiaEnvio: "GUIA-001",
-        totalUnidades: 3, montoVenta: "$2,100.00",
-        costoMercaderia: "$1,500.00", margenBruto: "$600.00",
-        _fecha: "2026-12-09", _filtro: "Servientrega",
+        clave: "bodegaId",
+        etiqueta: "Bodega",
+        opciones: [
+          { valor: "bod-001", etiqueta: "BOD-UIO-01" },
+          { valor: "bod-002", etiqueta: "BOD-GYE-01" },
+        ],
       },
       {
-        codigoPedido: "PED-2026-0002", fechaCreacion: "2026-12-10",
-        fechaInicioPreparacion: "2026-12-10", fechaDespacho: "2026-12-10",
-        tiempoPreparacionMinutos: 50, tiempoTotalHoras: 3,
-        bodega: "BOD-GYE-01", operadorResponsable: "Operador 02",
-        transportista: "Tramaco", guiaEnvio: "GUIA-002",
-        totalUnidades: 2, montoVenta: "$950.00",
-        costoMercaderia: "$700.00", margenBruto: "$250.00",
-        _fecha: "2026-12-10", _filtro: "Tramaco",
+        clave: "despachadoPorId",
+        etiqueta: "Responsable",
+        opciones: [
+          { valor: "OPERADOR-01", etiqueta: "Operador 01" },
+          { valor: "OPERADOR-02", etiqueta: "Operador 02" },
+        ],
+      },
+      {
+        clave: "transportista",
+        etiqueta: "Transportista",
+        opciones: [
+          { valor: "Servientrega", etiqueta: "Servientrega" },
+          { valor: "Tramaco", etiqueta: "Tramaco" },
+        ],
+      },
+    ],
+    datos: [
+      {
+        codigoPedido: "PED-2026-0001",
+        fechaCreacion: "2026-12-09",
+        fechaInicioPreparacion: "2026-12-09",
+        fechaDespacho: "2026-12-09",
+        tiempoPreparacionMinutos: 35,
+        tiempoTotalHoras: 2,
+        bodega: "BOD-UIO-01",
+        bodegaId: "bod-001",
+        operadorResponsable: "Operador 01",
+        despachadoPorId: "OPERADOR-01",
+        transportista: "Servientrega",
+        guiaEnvio: "GUIA-001",
+        totalUnidades: 3,
+        montoVenta: "$2,100.00",
+        costoMercaderia: "$1,500.00",
+        margenBruto: "$600.00",
+        _fecha: "2026-12-09",
+      },
+      {
+        codigoPedido: "PED-2026-0002",
+        fechaCreacion: "2026-12-10",
+        fechaInicioPreparacion: "2026-12-10",
+        fechaDespacho: "2026-12-10",
+        tiempoPreparacionMinutos: 50,
+        tiempoTotalHoras: 3,
+        bodega: "BOD-GYE-01",
+        bodegaId: "bod-002",
+        operadorResponsable: "Operador 02",
+        despachadoPorId: "OPERADOR-02",
+        transportista: "Tramaco",
+        guiaEnvio: "GUIA-002",
+        totalUnidades: 2,
+        montoVenta: "$950.00",
+        costoMercaderia: "$700.00",
+        margenBruto: "$250.00",
+        _fecha: "2026-12-10",
       },
     ],
   },
@@ -144,8 +293,7 @@ const reportes: Reporte[] = [
     id: "R4",
     titulo: "Garantías, Tasas de Falla y RMA a Proveedor",
     descripcion: "Casos RMA, vigencia de garantías y tiempos de resolución.",
-    filtroLabel: "Estado RMA",
-    filtroOpciones: ["RECIBIDO_CLIENTE", "EN_DIAGNOSTICO", "ENVIADO_PROVEEDOR", "RESUELTO_REEMPLAZO", "RECHAZADO"],
+    mostrarFechas: true,
     columnas: [
       { clave: "codigoRMA", titulo: "Código RMA", codigo: true },
       { clave: "numeroSerie", titulo: "Número de serie", codigo: true },
@@ -161,24 +309,70 @@ const reportes: Reporte[] = [
       { clave: "fechaEntregaCliente", titulo: "Entrega cliente" },
       { clave: "diasEnProceso", titulo: "Días en proceso", derecha: true },
     ],
-    datos: [
+    filtros: [
       {
-        codigoRMA: "RMA-2026-0001", numeroSerie: "SN-001",
-        sku: "SKU-001", marca: "Lenovo", proveedor: "TecnoDistribuciones",
-        estado: "EN_DIAGNOSTICO", garantiaClienteVigente: "Sí",
-        garantiaProveedorVigente: "Sí", fechaIngreso: "2026-12-08",
-        fechaEnvioProveedor: "—", fechaCierre: "—",
-        fechaEntregaCliente: "—", diasEnProceso: 2,
-        _fecha: "2026-12-08", _filtro: "EN_DIAGNOSTICO",
+        clave: "proveedorId",
+        etiqueta: "Proveedor",
+        opciones: [
+          { valor: "prov-004", etiqueta: "TecnoGuayas Mayorista S.A." },
+          { valor: "prov-001", etiqueta: "Importadora Andina Tech S.A." },
+        ],
       },
       {
-        codigoRMA: "RMA-2026-0002", numeroSerie: "SN-002",
-        sku: "SKU-002", marca: "Logitech", proveedor: "Importadora Andina",
-        estado: "ENVIADO_PROVEEDOR", garantiaClienteVigente: "Sí",
-        garantiaProveedorVigente: "Sí", fechaIngreso: "2026-12-05",
-        fechaEnvioProveedor: "2026-12-07", fechaCierre: "—",
-        fechaEntregaCliente: "—", diasEnProceso: 5,
-        _fecha: "2026-12-05", _filtro: "ENVIADO_PROVEEDOR",
+        clave: "marca",
+        etiqueta: "Marca",
+        opciones: [
+          { valor: "Samsung", etiqueta: "Samsung" },
+          { valor: "Lenovo", etiqueta: "Lenovo" },
+        ],
+      },
+      {
+        clave: "estado",
+        etiqueta: "Estado RMA",
+        opciones: [
+          { valor: "RECIBIDO_CLIENTE", etiqueta: "RECIBIDO_CLIENTE" },
+          { valor: "EN_DIAGNOSTICO", etiqueta: "EN_DIAGNOSTICO" },
+          { valor: "ENVIADO_PROVEEDOR", etiqueta: "ENVIADO_PROVEEDOR" },
+          { valor: "RESUELTO_REEMPLAZO", etiqueta: "RESUELTO_REEMPLAZO" },
+          { valor: "RESUELTO_NOTA_CREDITO", etiqueta: "RESUELTO_NOTA_CREDITO" },
+          { valor: "RECHAZADO", etiqueta: "RECHAZADO" },
+        ],
+      },
+    ],
+    datos: [
+      {
+        codigoRMA: "RMA-2026-0001",
+        numeroSerie: "SN-E1F2G3H4I5",
+        sku: "CEL-SAM-S24-256",
+        marca: "Samsung",
+        proveedor: "TecnoGuayas Mayorista S.A.",
+        proveedorId: "prov-004",
+        estado: "ENVIADO_PROVEEDOR",
+        garantiaClienteVigente: "Sí",
+        garantiaProveedorVigente: "Sí",
+        fechaIngreso: "2026-12-05",
+        fechaEnvioProveedor: "2026-12-07",
+        fechaCierre: "—",
+        fechaEntregaCliente: "—",
+        diasEnProceso: 6,
+        _fecha: "2026-12-05",
+      },
+      {
+        codigoRMA: "RMA-2026-0002",
+        numeroSerie: "SN-J6K7L8M9N0",
+        sku: "LAP-LEN-TP14-G4",
+        marca: "Lenovo",
+        proveedor: "Importadora Andina Tech S.A.",
+        proveedorId: "prov-001",
+        estado: "RESUELTO_NOTA_CREDITO",
+        garantiaClienteVigente: "Sí",
+        garantiaProveedorVigente: "Sí",
+        fechaIngreso: "2026-12-01",
+        fechaEnvioProveedor: "2026-12-03",
+        fechaCierre: "2026-12-08",
+        fechaEntregaCliente: "—",
+        diasEnProceso: 7,
+        _fecha: "2026-12-01",
       },
     ],
   },
@@ -186,8 +380,7 @@ const reportes: Reporte[] = [
     id: "R5",
     titulo: "Auditoría de Movimientos y Trazabilidad Completa",
     descripcion: "Historial de movimientos y eventos registrados en el sistema.",
-    filtroLabel: "Tipo de registro",
-    filtroOpciones: ["Seriales", "Accesorios", "Sistema"],
+    mostrarFechas: true,
     columnas: [
       { clave: "fecha", titulo: "Fecha" },
       { clave: "numeroSerie", titulo: "Número de serie", codigo: true },
@@ -197,20 +390,55 @@ const reportes: Reporte[] = [
       { clave: "tipoLog", titulo: "Tipo de registro" },
       { clave: "detalle", titulo: "Detalle" },
     ],
-    datos: [
+    filtros: [
       {
-        fecha: "2026-12-10", numeroSerie: "SN-001",
-        sku: "SKU-001", usuario: "ADMIN",
-        accion: "CAMBIO_ESTADO", tipoLog: "Seriales",
-        detalle: "Cambio de estado de unidad",
-        _fecha: "2026-12-10", _filtro: "Seriales",
+        clave: "usuarioId",
+        etiqueta: "Usuario",
+        opciones: [
+          { valor: "ADMIN", etiqueta: "ADMIN" },
+          { valor: "GERENTE", etiqueta: "GERENTE" },
+        ],
       },
       {
-        fecha: "2026-12-11", numeroSerie: "—",
-        sku: "SKU-002", usuario: "GERENTE",
-        accion: "EXPORTAR_REPORTE", tipoLog: "Sistema",
+        clave: "accion",
+        etiqueta: "Acción",
+        opciones: [
+          { valor: "CAMBIO_ESTADO", etiqueta: "CAMBIO_ESTADO" },
+          { valor: "EXPORTAR_REPORTE", etiqueta: "EXPORTAR_REPORTE" },
+        ],
+      },
+      {
+        clave: "tipoLog",
+        etiqueta: "Tipo de registro",
+        opciones: [
+          { valor: "Seriales", etiqueta: "Seriales" },
+          { valor: "Accesorios", etiqueta: "Accesorios" },
+          { valor: "Sistema", etiqueta: "Sistema" },
+        ],
+      },
+    ],
+    datos: [
+      {
+        fecha: "2026-12-10",
+        numeroSerie: "SN-A1B2C3D4E5",
+        sku: "CEL-SAM-S24-256",
+        usuario: "ADMIN",
+        usuarioId: "ADMIN",
+        accion: "CAMBIO_ESTADO",
+        tipoLog: "Seriales",
+        detalle: "Cambio de estado de unidad",
+        _fecha: "2026-12-10",
+      },
+      {
+        fecha: "2026-12-11",
+        numeroSerie: "—",
+        sku: "ACC-ANK-CHG-65W",
+        usuario: "GERENTE",
+        usuarioId: "GERENTE",
+        accion: "EXPORTAR_REPORTE",
+        tipoLog: "Sistema",
         detalle: "Exportación de reporte registrada (demo)",
-        _fecha: "2026-12-11", _filtro: "Sistema",
+        _fecha: "2026-12-11",
       },
     ],
   },
@@ -218,9 +446,10 @@ const reportes: Reporte[] = [
 
 export default function ReportesPage() {
   const rol = useRol();
+
   const [seleccionado, setSeleccionado] = useState<ReporteId>("R1");
   const [busqueda, setBusqueda] = useState("");
-  const [filtro, setFiltro] = useState("");
+  const [filtros, setFiltros] = useState<Record<string, string>>({});
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [pagina, setPagina] = useState(1);
@@ -229,21 +458,40 @@ export default function ReportesPage() {
 
   const datosFiltrados = useMemo(() => {
     return reporte.datos.filter((fila) => {
-      const coincideBusqueda = Object.values(fila)
+      const textoFila = Object.entries(fila)
+        .filter(([clave]) => !clave.startsWith("_"))
+        .map(([, valor]) => String(valor))
         .join(" ")
-        .toLowerCase()
-        .includes(busqueda.toLowerCase());
+        .toLowerCase();
 
-      const coincideFiltro = !filtro || fila._filtro === filtro;
-      const coincideDesde = !desde || fila._fecha >= desde;
-      const coincideHasta = !hasta || fila._fecha <= hasta;
+      const coincideBusqueda = textoFila.includes(busqueda.toLowerCase());
 
-      return coincideBusqueda && coincideFiltro && coincideDesde && coincideHasta;
+      const coincideFiltros = reporte.filtros.every((filtro) => {
+        const valorSeleccionado = filtros[filtro.clave];
+        return (
+          !valorSeleccionado ||
+          String(fila[filtro.clave] ?? "") === valorSeleccionado
+        );
+      });
+
+      const coincideDesde = !reporte.mostrarFechas || !desde || fila._fecha >= desde;
+      const coincideHasta = !reporte.mostrarFechas || !hasta || fila._fecha <= hasta;
+
+      return (
+        coincideBusqueda &&
+        coincideFiltros &&
+        coincideDesde &&
+        coincideHasta
+      );
     });
-  }, [reporte, busqueda, filtro, desde, hasta]);
+  }, [reporte, busqueda, filtros, desde, hasta]);
 
   const filasPorPagina = 8;
-  const totalPaginas = Math.max(1, Math.ceil(datosFiltrados.length / filasPorPagina));
+  const totalPaginas = Math.max(
+    1,
+    Math.ceil(datosFiltrados.length / filasPorPagina)
+  );
+
   const filasVisibles = datosFiltrados.slice(
     (pagina - 1) * filasPorPagina,
     pagina * filasPorPagina
@@ -252,16 +500,28 @@ export default function ReportesPage() {
   function cambiarReporte(id: ReporteId) {
     setSeleccionado(id);
     setBusqueda("");
-    setFiltro("");
+    setFiltros({});
     setDesde("");
     setHasta("");
     setPagina(1);
   }
 
-  if (rol !== "GERENTE") {
+  function limpiarFiltros() {
+    setBusqueda("");
+    setFiltros({});
+    setDesde("");
+    setHasta("");
+    setPagina(1);
+  }
+
+  // TODO: integrar la protección de ruta con puedeVerModulo(rol, "reportes")
+  // en el middleware del PR #20 y redirigir a /catalogo si el rol no tiene permiso.
+  if (!puedeVerModulo(rol, "reportes")) {
     return (
       <div className="rounded-lg border border-rose-200 bg-rose-50 p-6">
-        <h1 className="text-lg font-semibold text-rose-800">Acceso restringido</h1>
+        <h1 className="text-lg font-semibold text-rose-800">
+          Acceso restringido
+        </h1>
         <p className="mt-1 text-sm text-rose-700">
           El módulo de reportes está disponible únicamente para el rol GERENTE.
         </p>
@@ -269,18 +529,31 @@ export default function ReportesPage() {
     );
   }
 
+  const indicadoresCompras = seleccionado === "R2"
+    ? {
+        monto: "$12,700.00",
+        cumplimiento: "80%",
+        parciales: reporte.datos
+          .filter((fila) => fila.estado === "CERRADA_PARCIAL")
+          .map((fila) => String(fila.codigoOC))
+          .join(", ") || "Ninguna",
+      }
+    : null;
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Reportes gerenciales</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">
+          Reportes gerenciales
+        </h1>
         <p className="mt-1 text-sm text-slate-600">
           Consulta y previsualiza la información de gestión del sistema.
         </p>
       </div>
 
       <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        Datos de demostración (MOCK). La conexión con el backend y las exportaciones
-        estarán disponibles posteriormente.
+        Datos de demostración (MOCK). La conexión con el backend y las
+        exportaciones estarán disponibles posteriormente.
       </div>
 
       <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -289,15 +562,21 @@ export default function ReportesPage() {
             key={item.id}
             type="button"
             onClick={() => cambiarReporte(item.id)}
-            className={`rounded-lg border p-4 text-left transition-colors ${
+            className={`min-h-11 rounded-lg border p-4 text-left transition-colors ${
               seleccionado === item.id
                 ? "border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500"
                 : "border-slate-200 bg-white hover:border-indigo-300"
             }`}
           >
-            <span className="text-xs font-semibold text-indigo-600">{item.id}</span>
-            <h2 className="mt-2 text-sm font-semibold text-slate-900">{item.titulo}</h2>
-            <p className="mt-1 text-xs text-slate-600">{item.descripcion}</p>
+            <span className="text-xs font-semibold text-indigo-600">
+              {item.id}
+            </span>
+            <h2 className="mt-2 text-sm font-semibold text-slate-900">
+              {item.titulo}
+            </h2>
+            <p className="mt-1 text-xs text-slate-600">
+              {item.descripcion}
+            </p>
           </button>
         ))}
       </section>
@@ -305,15 +584,20 @@ export default function ReportesPage() {
       <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">{reporte.titulo}</h2>
-            <p className="text-xs text-slate-500">Vista previa · Información MOCK</p>
+            <h2 className="text-lg font-semibold text-slate-900">
+              {reporte.titulo}
+            </h2>
+            <p className="text-xs text-slate-500">
+              Vista previa · Información MOCK
+            </p>
           </div>
-          <div className="flex gap-2">
+
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled
               title="Exportación pendiente de conexión con el backend"
-              className="cursor-not-allowed rounded-md border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-medium text-slate-400"
+              className="min-h-11 cursor-not-allowed rounded-md border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-medium text-slate-400"
             >
               Exportar Excel (Pendiente)
             </button>
@@ -321,68 +605,115 @@ export default function ReportesPage() {
               type="button"
               disabled
               title="Exportación pendiente de conexión con el backend"
-              className="cursor-not-allowed rounded-md border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-medium text-slate-400"
+              className="min-h-11 cursor-not-allowed rounded-md border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-medium text-slate-400"
             >
               Exportar PDF (Pendiente)
             </button>
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 rounded-md bg-slate-50 p-3 lg:flex-row lg:items-end">
+        {indicadoresCompras && (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+              <p className="text-xs text-slate-500">Total invertido</p>
+              <p className="mt-1 text-lg font-semibold text-slate-900">
+                {indicadoresCompras.monto}
+              </p>
+            </div>
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+              <p className="text-xs text-slate-500">
+                Cumplimiento de recepción
+              </p>
+              <p className="mt-1 text-lg font-semibold text-slate-900">
+                {indicadoresCompras.cumplimiento}
+              </p>
+            </div>
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+              <p className="text-xs text-slate-500">
+                Órdenes con cierre parcial
+              </p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">
+                {indicadoresCompras.parciales}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-3 rounded-md bg-slate-50 p-3 lg:flex-row lg:flex-wrap lg:items-end">
           <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs font-medium text-slate-700">
             Buscar
             <input
               value={busqueda}
-              onChange={(e) => { setBusqueda(e.target.value); setPagina(1); }}
-              placeholder="Buscar en los resultados..."
-              className="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm font-normal outline-none focus:border-indigo-500"
+              onChange={(e) => {
+                setBusqueda(e.target.value);
+                setPagina(1);
+              }}
+              placeholder="Buscar por serie, SKU u otro dato..."
+              className="min-h-11 rounded-md border border-slate-300 bg-white px-3 text-sm font-normal outline-none focus:border-indigo-500"
             />
           </label>
 
-          <label className="flex min-w-40 flex-col gap-1 text-xs font-medium text-slate-700">
-            {reporte.filtroLabel}
-            <select
-              value={filtro}
-              onChange={(e) => { setFiltro(e.target.value); setPagina(1); }}
-              className="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm font-normal outline-none focus:border-indigo-500"
+          {reporte.filtros.map((filtro) => (
+            <label
+              key={filtro.clave}
+              className="flex min-w-40 flex-col gap-1 text-xs font-medium text-slate-700"
             >
-              <option value="">Todos</option>
-              {reporte.filtroOpciones.map((opcion) => (
-                <option key={opcion} value={opcion}>{opcion}</option>
-              ))}
-            </select>
-          </label>
+              {filtro.etiqueta}
+              <select
+                value={filtros[filtro.clave] ?? ""}
+                onChange={(e) => {
+                  setFiltros((actuales) => ({
+                    ...actuales,
+                    [filtro.clave]: e.target.value,
+                  }));
+                  setPagina(1);
+                }}
+                className="min-h-11 rounded-md border border-slate-300 bg-white px-3 text-sm font-normal outline-none focus:border-indigo-500"
+              >
+                <option value="">Todos</option>
+                {filtro.opciones.map((opcion) => (
+                  <option key={opcion.valor} value={opcion.valor}>
+                    {opcion.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
 
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-700">
-            Desde
-            <input
-              type="date"
-              value={desde}
-              onChange={(e) => { setDesde(e.target.value); setPagina(1); }}
-              className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm font-normal"
-            />
-          </label>
+          {reporte.mostrarFechas && (
+            <>
+              <label className="flex flex-col gap-1 text-xs font-medium text-slate-700">
+                Desde
+                <input
+                  type="date"
+                  value={desde}
+                  onChange={(e) => {
+                    setDesde(e.target.value);
+                    setPagina(1);
+                  }}
+                  className="min-h-11 rounded-md border border-slate-300 bg-white px-2 text-sm font-normal"
+                />
+              </label>
 
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-700">
-            Hasta
-            <input
-              type="date"
-              value={hasta}
-              onChange={(e) => { setHasta(e.target.value); setPagina(1); }}
-              className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm font-normal"
-            />
-          </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-slate-700">
+                Hasta
+                <input
+                  type="date"
+                  value={hasta}
+                  onChange={(e) => {
+                    setHasta(e.target.value);
+                    setPagina(1);
+                  }}
+                  className="min-h-11 rounded-md border border-slate-300 bg-white px-2 text-sm font-normal"
+                />
+              </label>
+            </>
+          )}
 
           <button
             type="button"
-            onClick={() => {
-              setBusqueda("");
-              setFiltro("");
-              setDesde("");
-              setHasta("");
-              setPagina(1);
-            }}
-            className="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            onClick={limpiarFiltros}
+            className="min-h-11 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-100"
           >
             Limpiar filtros
           </button>
@@ -404,6 +735,7 @@ export default function ReportesPage() {
                 ))}
               </tr>
             </thead>
+
             <tbody className="divide-y divide-slate-100">
               {filasVisibles.length === 0 ? (
                 <tr>
@@ -416,17 +748,43 @@ export default function ReportesPage() {
                 </tr>
               ) : (
                 filasVisibles.map((fila, indice) => (
-                  <tr key={indice} className="hover:bg-slate-50">
-                    {reporte.columnas.map((columna) => (
-                      <td
-                        key={columna.clave}
-                        className={`whitespace-nowrap px-3 py-3 text-slate-700 ${
-                          columna.codigo ? "font-mono tabular-nums" : ""
-                        } ${columna.derecha ? "text-right tabular-nums" : ""}`}
-                      >
-                        {fila[columna.clave] ?? "—"}
-                      </td>
-                    ))}
+                  <tr
+                    key={`${seleccionado}-${indice}`}
+                    className="hover:bg-slate-50"
+                  >
+                    {reporte.columnas.map((columna) => {
+                      const valor = fila[columna.clave];
+
+                      return (
+                        <td
+                          key={columna.clave}
+                          className={`whitespace-nowrap px-3 py-3 text-slate-700 ${
+                            columna.codigo ? "font-mono tabular-nums" : ""
+                          } ${
+                            columna.derecha
+                              ? "text-right tabular-nums"
+                              : ""
+                          }`}
+                        >
+                          {columna.clave === "estado" &&
+                          typeof valor === "string" ? (
+                            <EstadoChip estado={valor as EstadoChipValor} />
+                          ) : columna.clave === "estadoAlerta" ? (
+                            <span
+                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                                valor === "Stock bajo"
+                                  ? "border-amber-200 bg-amber-100 text-amber-800"
+                                  : "border-emerald-200 bg-emerald-100 text-emerald-800"
+                              }`}
+                            >
+                              {String(valor ?? "—")}
+                            </span>
+                          ) : (
+                            String(valor ?? "—")
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))
               )}
@@ -438,12 +796,13 @@ export default function ReportesPage() {
           <span>
             {datosFiltrados.length} resultados · Página {pagina} de {totalPaginas}
           </span>
+
           <div className="flex gap-2">
             <button
               type="button"
               disabled={pagina <= 1}
               onClick={() => setPagina((actual) => actual - 1)}
-              className="rounded-md border border-slate-300 px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40"
+              className="min-h-11 rounded-md border border-slate-300 px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Anterior
             </button>
@@ -451,7 +810,7 @@ export default function ReportesPage() {
               type="button"
               disabled={pagina >= totalPaginas}
               onClick={() => setPagina((actual) => actual + 1)}
-              className="rounded-md border border-slate-300 px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40"
+              className="min-h-11 rounded-md border border-slate-300 px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Siguiente
             </button>
