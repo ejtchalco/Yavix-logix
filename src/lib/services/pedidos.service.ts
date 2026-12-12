@@ -2,14 +2,17 @@
 import type { Pedido, PedidoInput } from "@/types/pedido";
 import { obtenerProductoPorId } from "@/lib/services/productos.service";
 
+// MOCK: servicio temporal con datos en memoria para pruebas del frontend.
+// Pendiente de conectar con el servicio real del backend.
+
 let pedidos: Pedido[] = [
     {
         id: "pedido-001",
         codigo: "PED-2026-0001",
-        clienteNombre: "Juan Pérez",
-        clienteDocumento: "1712345678",
-        clienteTelefono: "0991234567",
-        clienteDireccion: "Quito, Ecuador",
+        clienteNombre: "Cliente de Prueba 001",
+        clienteDocumento: "0000000000",
+        clienteTelefono: "0000000000",
+        clienteDireccion: "Dirección ficticia - solo de pruebas",
         productoId: "prod-001",
         productoSku: "CEL-SAM-S24-256",
         productoNombre: "Smartphone Galaxy S24 256GB Negro",
@@ -22,10 +25,10 @@ let pedidos: Pedido[] = [
     {
         id: "pedido-002",
         codigo: "PED-2026-0002",
-        clienteNombre: "María López",
-        clienteDocumento: "1723456789",
-        clienteTelefono: "0987654321",
-        clienteDireccion: "Ambato, Ecuador",
+        clienteNombre: "Cliente de Prueba 002",
+        clienteDocumento: "1111111111",
+        clienteTelefono: "1111111111",
+        clienteDireccion: "Dirección ficticia - solo de pruebas",
         productoId: "prod-005",
         productoSku: "ACC-ANK-CHG-65W",
         productoNombre: "Cargador Anker 65W",

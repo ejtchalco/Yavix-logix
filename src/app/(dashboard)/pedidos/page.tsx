@@ -7,8 +7,12 @@ import PedidosClient from "./pedidos-client";
 export default async function PedidosPage() {
   const rol = await obtenerRolActual();
 
-  if (!rol || !puedeVerModulo(rol, "pedidos")) {
+  if (!rol) {
     redirect("/login");
+  }
+
+  if (!puedeVerModulo(rol, "pedidos")) {
+    redirect("/catalogo");
   }
 
   return <PedidosClient />;

@@ -7,8 +7,12 @@ import PedidoForm from "../pedido-form";
 export default async function NuevoPedidoPage() {
     const rol = await obtenerRolActual();
 
-    if (!rol || !puedeVerModulo(rol, "pedidos")) {
+    if (!rol) {
         redirect("/login");
+    }
+
+    if (!puedeVerModulo(rol, "pedidos")) {
+        redirect("/catalogo");
     }
 
     return (
