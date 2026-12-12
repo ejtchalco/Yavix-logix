@@ -1,89 +1,111 @@
+﻿"use client";
 
-"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { DataTable, type Columna } from "@/components/shared/data_table";
+import { EstadoChip, type EstadoRma } from "@/components/shared/estado_chip";
+import { EstadoCarga } from "@/components/shared/estado_carga";
+import { EstadoError } from "@/components/shared/estado_error";
+import { EstadoVacio } from "@/components/shared/estado_vacio";
+import { obtenerCasosRMA } from "@/lib/services/rma.service";
+import type { CasoRMAListado } from "@/types/rma";
 
-import { useMemo, useState } from "react";
-import { EstadoChip } from "@/components/shared/estado_chip";
-
-type EstadoRma =
-  | "RECIBIDO_CLIENTE"
-  | "EN_DIAGNOSTICO"
-  | "ENVIADO_PROVEEDOR"
-  | "RESUELTO_REEMPLAZO"
-  | "RESUELTO_NOTA_CREDITO"
-  | "RECHAZADO";
-
-type CasoRma = {
-  codigo: string;
-  serie: string;
-  estado: EstadoRma;
-  garantiaVigente: boolean;
-  falla: string;
-};
-
-const casosRma: CasoRma[] = [
-  {
-    codigo: "RMA-2026-0001",
-    serie: "SN-2026-001",
-    estado: "RECIBIDO_CLIENTE",
-    garantiaVigente: true,
-    falla: "El equipo no enciende.",
-  },
-  {
-    codigo: "RMA-2026-0002",
-    serie: "SN-2026-002",
-    estado: "EN_DIAGNOSTICO",
-    garantiaVigente: true,
-    falla: "Falla en la pantalla.",
-  },
-  {
-    codigo: "RMA-2026-0003",
-    serie: "SN-2026-003",
-    estado: "ENVIADO_PROVEEDOR",
-    garantiaVigente: false,
-    falla: "Problemas con la batería.",
-  },
-  {
-    codigo: "RMA-2026-0004",
-    serie: "SN-2026-004",
-    estado: "RESUELTO_REEMPLAZO",
-    garantiaVigente: true,
-    falla: "El equipo presenta sobrecalentamiento.",
-  },
-  {
-    codigo: "RMA-2026-0005",
-    serie: "SN-2026-005",
-    estado: "RECHAZADO",
-    garantiaVigente: false,
-    falla: "Daño físico en el dispositivo.",
-  },
-];
+// TODO: validar el acceso con puedeVerModulo(rol, "rma").
+// RMA corresponde a ADMIN y POSTVENTA. Depende del middleware de sesión
+// por rol del PR #20: https://github.com/ejtchalco/Yavix-logix/pull/20.
 
 export default function RmaPage() {
-  const [busqueda, setBusqueda] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState("TODOS");
+  const [casos, setCasos] = useState<CasoRMAListado[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filtroEstado, setFiltroEstado] = useState<EstadoRma | "TODOS">(
+    "TODOS"
+  );
+  const [intento, setIntento] = useState(0);
 
-  const casosFiltrados = useMemo(() => {
-    return casosRma.filter((caso) => {
-      const coincideBusqueda =
-        caso.codigo.toLowerCase().includes(busqueda.toLowerCase()) ||
-        caso.serie.toLowerCase().includes(busqueda.toLowerCase()) ||
-        caso.falla.toLowerCase().includes(busqueda.toLowerCase());
+  const cargarCasos = useCallback(async () => {
+    setCargando(true);
+    setError(null);
 
-      const coincideEstado =
-        filtroEstado === "TODOS" || caso.estado === filtroEstado;
+    try {
+      const resultado = await obtenerCasosRMA();
+      setCasos(resultado);
+    } catch {
+      setError("No se pudieron cargar los casos RMA.");
+    } finally {
+      setCargando(false);
+    }
+  }, []);
 
-      return coincideBusqueda && coincideEstado;
-    });
-  }, [busqueda, filtroEstado]);
+  useEffect(() => {
+    void cargarCasos();
+  }, [cargarCasos, intento]);
 
-  const totalCasos = casosRma.length;
-  const enProceso = casosRma.filter(
+  const casosFiltrados = useMemo(
+    () =>
+      filtroEstado === "TODOS"
+        ? casos
+        : casos.filter((caso) => caso.estado === filtroEstado),
+    [casos, filtroEstado]
+  );
+
+  const textoBusqueda = useCallback(
+    (caso: CasoRMAListado) =>
+      `${caso.codigo} ${caso.serie} ${caso.fallaReportada}`,
+    []
+  );
+
+  const columnas = useMemo<Columna<CasoRMAListado>[]>(
+    () => [
+      {
+        clave: "codigo",
+        titulo: "Código RMA",
+        esCodigo: true,
+        render: (caso) => caso.codigo,
+      },
+      {
+        clave: "serie",
+        titulo: "Serie de unidad",
+        esCodigo: true,
+        render: (caso) => caso.serie,
+      },
+      {
+        clave: "estado",
+        titulo: "Estado",
+        render: (caso) => <EstadoChip estado={caso.estado} />,
+      },
+      {
+        clave: "garantia",
+        titulo: "Garantía",
+        render: (caso) =>
+          caso.garantiaClienteVigente ? (
+            <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-700">
+              Vigente
+            </span>
+          ) : (
+            <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-700">
+              No vigente
+            </span>
+          ),
+      },
+      {
+        clave: "falla",
+        titulo: "Falla reportada",
+        render: (caso) => caso.fallaReportada,
+      },
+    ],
+    []
+  );
+
+  const totalCasos = casos.length;
+
+  const enProceso = casos.filter(
     (caso) =>
       caso.estado === "RECIBIDO_CLIENTE" ||
       caso.estado === "EN_DIAGNOSTICO" ||
       caso.estado === "ENVIADO_PROVEEDOR"
   ).length;
-  const resueltos = casosRma.filter(
+
+  const resueltos = casos.filter(
     (caso) =>
       caso.estado === "RESUELTO_REEMPLAZO" ||
       caso.estado === "RESUELTO_NOTA_CREDITO"
@@ -101,33 +123,31 @@ export default function RmaPage() {
         </p>
       </div>
 
-      {/* Resumen */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-lg border border-slate-200 bg-white p-5">
           <p className="text-sm text-slate-500">Total de casos</p>
-          <p className="mt-2 text-2xl font-semibold text-slate-900">
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">
             {totalCasos}
           </p>
         </div>
 
         <div className="rounded-lg border border-slate-200 bg-white p-5">
           <p className="text-sm text-slate-500">Casos en proceso</p>
-          <p className="mt-2 text-2xl font-semibold text-amber-600">
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-amber-600">
             {enProceso}
           </p>
         </div>
 
         <div className="rounded-lg border border-slate-200 bg-white p-5">
           <p className="text-sm text-slate-500">Casos resueltos</p>
-          <p className="mt-2 text-2xl font-semibold text-green-600">
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-green-600">
             {resueltos}
           </p>
         </div>
       </div>
 
-      {/* Listado de casos */}
-      <div className="rounded-lg border border-slate-200 bg-white">
-        <div className="flex flex-col gap-4 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
               Casos registrados
@@ -142,20 +162,20 @@ export default function RmaPage() {
           </span>
         </div>
 
-        {/* Filtros */}
-        <div className="flex flex-col gap-3 p-5 sm:flex-row">
-          <input
-            type="text"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por código, serie o falla..."
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-          />
-
+        <div className="mb-4">
+          <label
+            htmlFor="filtro-estado-rma"
+            className="mb-2 block text-sm font-medium text-slate-700"
+          >
+            Filtrar por estado
+          </label>
           <select
+            id="filtro-estado-rma"
             value={filtroEstado}
-            onChange={(e) => setFiltroEstado(e.target.value)}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+            onChange={(e) =>
+              setFiltroEstado(e.target.value as EstadoRma | "TODOS")
+            }
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 sm:max-w-xs"
           >
             <option value="TODOS">Todos los estados</option>
             <option value="RECIBIDO_CLIENTE">Recibido del cliente</option>
@@ -169,71 +189,27 @@ export default function RmaPage() {
           </select>
         </div>
 
-        {/* Tabla */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-5 py-3 font-medium">Código RMA</th>
-                <th className="px-5 py-3 font-medium">Serie de unidad</th>
-                <th className="px-5 py-3 font-medium">Estado</th>
-                <th className="px-5 py-3 font-medium">Garantía</th>
-                <th className="px-5 py-3 font-medium">Falla reportada</th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-slate-100">
-              {casosFiltrados.length > 0 ? (
-                casosFiltrados.map((caso) => (
-                  <tr key={caso.codigo} className="hover:bg-slate-50">
-                    <td className="whitespace-nowrap px-5 py-4 font-medium text-slate-900">
-                      {caso.codigo}
-                    </td>
-
-                    <td className="whitespace-nowrap px-5 py-4 text-slate-600">
-                      {caso.serie}
-                    </td>
-
-                    <td className="whitespace-nowrap px-5 py-4">
-                      <EstadoChip estado={caso.estado} />
-                    </td>
-
-                    <td className="whitespace-nowrap px-5 py-4">
-                      {caso.garantiaVigente ? (
-                        <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-700">
-                          Vigente
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-700">
-                          No vigente
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="min-w-56 px-5 py-4 text-slate-600">
-                      {caso.falla}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="px-5 py-10 text-center text-slate-500"
-                  >
-                    No se encontraron casos RMA.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="border-t border-slate-200 px-5 py-3 text-xs text-slate-500">
-          Mostrando {casosFiltrados.length} de {totalCasos} casos.
-        </div>
-      </div>
+        {cargando ? (
+          <EstadoCarga mensaje="Cargando casos RMA..." />
+        ) : error ? (
+          <EstadoError
+            mensaje={error}
+            onReintentar={() => setIntento((actual) => actual + 1)}
+          />
+        ) : totalCasos === 0 ? (
+          <EstadoVacio
+            titulo="No hay casos RMA registrados"
+            descripcion="Cuando existan casos, aparecerán en este listado."
+          />
+        ) : (
+          <DataTable
+            columnas={columnas}
+            datos={casosFiltrados}
+            textoBusqueda={textoBusqueda}
+            placeholderBusqueda="Buscar por código, serie o falla..."
+          />
+        )}
+      </section>
     </div>
   );
 }
-
