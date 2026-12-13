@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+﻿import { cn } from "@/lib/utils";
 
 export type EstadoCompra =
   | "BORRADOR"
@@ -6,6 +6,8 @@ export type EstadoCompra =
   | "PARCIAL"
   | "COMPLETADA"
   | "CANCELADA";
+
+export type EstadoReporteCompra = "APROBADA" | "CERRADA_PARCIAL";
 
 export type EstadoPedido =
   | "PENDIENTE_DESPACHO"
@@ -21,7 +23,11 @@ export type EstadoRma =
   | "RESUELTO_NOTA_CREDITO"
   | "RECHAZADO";
 
-export type EstadoChipValor = EstadoCompra | EstadoPedido | EstadoRma;
+export type EstadoChipValor =
+  | EstadoCompra
+  | EstadoReporteCompra
+  | EstadoPedido
+  | EstadoRma;
 
 type Configuracion = { etiqueta: string; clases: string };
 
@@ -40,11 +46,17 @@ const configuracion: Record<EstadoChipValor, Configuracion> = {
   PARCIAL: { etiqueta: "Parcial", clases: azul },
   COMPLETADA: { etiqueta: "Completada", clases: verde },
   CANCELADA: { etiqueta: "Cancelada", clases: rojo },
+
+  // Estados específicos del reporte de compras
+  APROBADA: { etiqueta: "Aprobada", clases: verde },
+  CERRADA_PARCIAL: { etiqueta: "Cerrada parcial", clases: naranja },
+
   // Pedidos de venta
   PENDIENTE_DESPACHO: { etiqueta: "Pendiente de despacho", clases: ambar },
   EN_PREPARACION: { etiqueta: "En preparación", clases: azul },
   DESPACHADO: { etiqueta: "Despachado", clases: gris },
   CANCELADO: { etiqueta: "Cancelado", clases: rojo },
+
   // Casos de RMA
   RECIBIDO_CLIENTE: { etiqueta: "Recibido del cliente", clases: naranja },
   EN_DIAGNOSTICO: { etiqueta: "En diagnóstico", clases: ambar },

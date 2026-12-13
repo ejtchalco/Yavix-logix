@@ -1,8 +1,9 @@
-
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LogOut } from "lucide-react";
+import { cerrarSesion } from "@/app/(auth)/login/actions";
 import { MODULOS } from "@/components/layout/modulos";
 import { modulosPermitidos, type Rol } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,19 @@ export function Sidebar({ rol }: { rol: Rol }) {
           );
         })}
       </nav>
+
+      <div className="border-t border-slate-200 p-3">
+        <p className="px-3 pb-2 text-xs text-slate-500">Rol: {rol}</p>
+        <form action={cerrarSesion}>
+          <button
+            type="submit"
+            className="flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
+          >
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Cerrar sesión</span>
+          </button>
+        </form>
+      </div>
     </aside>
   );
 }
