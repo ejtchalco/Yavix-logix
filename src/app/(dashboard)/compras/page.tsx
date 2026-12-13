@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -101,17 +100,17 @@ export default function ComprasPage() {
       render: (compra) => <EstadoChip estado={compra.estado} />,
     },
     {
-  clave: "acciones",
-  titulo: "Acciones",
-  render: (compra) => (
-    <Link
-      href={`/compras/${compra.id}`}
-      className="font-medium text-blue-600 hover:text-blue-800 hover:underline"
-    >
-      Ver detalle
-    </Link>
-  ),
-},
+      clave: "acciones",
+      titulo: "Acciones",
+      render: (compra) => (
+        <Link
+          href={`/compras/${compra.id}`}
+          className="font-medium text-blue-600 hover:text-blue-800 hover:underline"
+        >
+          Ver detalle
+        </Link>
+      ),
+    },
   ];
 
   if (mostrarCostos) {
@@ -151,9 +150,7 @@ export default function ComprasPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm text-slate-500">
-          Módulos / Compras
-        </p>
+        <p className="text-sm text-slate-500">Módulos / Compras</p>
         <h1 className="text-2xl font-semibold text-slate-900">
           Órdenes de compra
         </h1>
@@ -161,13 +158,13 @@ export default function ComprasPage() {
           Consulta las órdenes de compra, sus proveedores y bodegas de destino.
         </p>
         <div className="mt-4">
-  <Link
-    href="/compras/nueva"
-    className="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-  >
-    + Nueva compra
-  </Link>
-</div>
+          <Link
+            href="/compras/nueva"
+            className="inline-flex min-h-11 items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            + Nueva compra
+          </Link>
+        </div>
       </div>
 
       {cargando ? (
