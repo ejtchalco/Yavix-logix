@@ -136,7 +136,8 @@ export async function cancelarCompra(id: string): Promise<Compra> {
 
 export async function registrarRecepcionCompra(
   compraId: string,
-  cantidad: number
+  cantidad: number,
+  productoId?: string
 ): Promise<Compra> {
   const compra = comprasMock.find((item) => item.id === compraId);
 
@@ -152,7 +153,16 @@ export async function registrarRecepcionCompra(
     throw new Error("La cantidad debe ser un número entero mayor que cero");
   }
 
-  const totalPendiente = compra.lineas.reduce(
+  // Si llega productoId, solo se suma en las líneas de ese producto.
+  const lineasAfectadas = productoId
+    ? compra.lineas.filter((linea) => linea.productoId === productoId)
+    : compra.lineas;
+
+  if (lineasAfectadas.length === 0) {
+    throw new Error("El producto no pertenece a esta orden de compra");
+  }
+
+  const totalPendiente = lineasAfectadas.reduce(
     (total, linea) =>
       total + (linea.cantidadOrdenada - linea.cantidadRecibida),
     0
@@ -164,7 +174,7 @@ export async function registrarRecepcionCompra(
 
   let pendiente = cantidad;
 
-  for (const linea of compra.lineas) {
+  for (const linea of lineasAfectadas) {
     const faltante = linea.cantidadOrdenada - linea.cantidadRecibida;
     const recibido = Math.min(faltante, pendiente);
 

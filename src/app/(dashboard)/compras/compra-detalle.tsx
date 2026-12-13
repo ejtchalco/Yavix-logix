@@ -234,15 +234,14 @@ const mostrarCostos = puedeVerCostos(rol);
           </Button>
         )}
 
-        {compra.estado !== "CANCELADA" &&
-          compra.estado !== "COMPLETADA" && (
-            <Button
-              type="button"
-              onClick={() => router.push("/recepcion")}
-            >
-              Ir a recepción
-            </Button>
-          )}
+        {(compra.estado === "PENDIENTE" || compra.estado === "PARCIAL") && (
+          <Button
+            type="button"
+            onClick={() => router.push("/recepcion")}
+          >
+            Ir a recepción
+          </Button>
+        )}
       </div>
     </div>
   );
