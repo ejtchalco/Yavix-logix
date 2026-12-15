@@ -484,3 +484,40 @@ export async function obtenerStockAccesorios(): Promise<StockAccesorio[]> {
 
   return almacen.stockAccesorios.map((item) => ({ ...item }));
 }
+
+export async function trasladarUnidadABodega(
+  id: string,
+  bodegaDestinoId: string
+): Promise<UnidadFisica> {
+  const sesion = await requerirSesion();
+
+  if (!puedeVerModulo(sesion.rol, "traslados")) {
+    throw new Error("No tienes permisos para recibir traslados.");
+  }
+
+  const almacen = obtenerAlmacenMock();
+  const unidad = almacen.unidades.find((item) => item.id === id);
+
+  if (!unidad) {
+    throw new Error("Unidad no encontrada.");
+  }
+
+  const bodega = bodegasMock.find(
+    (item) => item.id === bodegaDestinoId && item.activa
+  );
+
+  if (!bodega) {
+    throw new Error("La bodega de destino no existe o está inactiva.");
+  }
+
+  if (unidad.estado !== "EN_TRANSITO") {
+    throw new Error("La unidad no está en tránsito.");
+  }
+
+  unidad.bodegaId = bodegaDestinoId;
+  unidad.ubicacionId = null;
+  unidad.pedidoVentaId = null;
+  unidad.estado = "DISPONIBLE";
+
+  return sanitizarUnidadPorRol(unidad, sesion.rol);
+}
