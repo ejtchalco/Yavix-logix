@@ -1,6 +1,8 @@
+
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Building2, Package, type LucideIcon } from "lucide-react";
+
 import { puedeHacer, puedeVerModulo } from "@/lib/permissions";
 import { obtenerRolActual } from "@/lib/session";
 
@@ -25,8 +27,8 @@ export default async function CatalogoPage() {
     redirect("/login");
   }
 
-  // Cada tarjeta y cada acción se muestran solo si el rol tiene el permiso.
-  // Las rutas siguen protegidas por el middleware y por cada página.
+  // Cada tarjeta y acción se muestran según los permisos del rol.
+  // Las rutas también deben validar los permisos correspondientes.
   const tarjetas: Tarjeta[] = [];
 
   if (puedeVerModulo(rol, "catalogo")) {
@@ -37,28 +39,39 @@ export default async function CatalogoPage() {
       href: "/catalogo/productos",
       icono: Package,
       acciones: puedeHacer(rol, "productos_editar")
-        ? [{ etiqueta: "Nuevo producto", href: "/catalogo/productos/nuevo" }]
+        ? [
+            {
+              etiqueta: "Nuevo producto",
+              href: "/catalogo/productos/nuevo",
+            },
+          ]
         : [],
     });
-  }
 
-  if (puedeHacer(rol, "proveedores_gestionar")) {
     tarjetas.push({
       id: "proveedores",
       titulo: "Proveedores",
-      descripcion: "Consulta y gestiona los proveedores registrados.",
+      descripcion: "Consulta los proveedores registrados.",
       href: "/catalogo/proveedores",
       icono: Building2,
-      acciones: [
-        { etiqueta: "Nuevo proveedor", href: "/catalogo/proveedores/nuevo" },
-      ],
+      acciones: puedeHacer(rol, "proveedores_gestionar")
+        ? [
+            {
+              etiqueta: "Nuevo proveedor",
+              href: "/catalogo/proveedores/nuevo",
+            },
+          ]
+        : [],
     });
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Catálogo</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">
+          Catálogo
+        </h1>
+
         <p className="mt-1 text-sm text-slate-600">
           Elige qué quieres consultar o gestionar.
         </p>
@@ -82,6 +95,7 @@ export default async function CatalogoPage() {
                   <span className="flex size-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
                     <Icono className="size-5" aria-hidden="true" />
                   </span>
+
                   <h2 className="text-lg font-semibold text-slate-900">
                     {tarjeta.titulo}
                   </h2>
