@@ -260,6 +260,7 @@ export async function despacharUnidades(
 
   return unidadesEncontradas.map((unidad) => ({ ...unidad }));
 }
+
 export async function trasladarUnidadABodega(
   id: string,
   bodegaDestinoId: string
@@ -275,11 +276,11 @@ export async function trasladarUnidadABodega(
   );
 
   if (!bodega) {
-    throw new Error("La bodega de destino no existe o est� inactiva.");
+    throw new Error("La bodega de destino no existe o está inactiva.");
   }
 
   if (unidad.estado !== "EN_TRANSITO") {
-    throw new Error("La unidad no est� en tr�nsito.");
+    throw new Error("La unidad no está en tránsito.");
   }
 
   unidad.bodegaId = bodegaDestinoId;

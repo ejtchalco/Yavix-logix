@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -7,6 +6,7 @@ import {
   crearTraslado,
   recibirTraslado,
 } from "@/lib/services/traslados.service";
+import { obtenerUnidadPorSerie } from "@/lib/services/inventario.service";
 import type { Traslado } from "@/types/traslado";
 import { bodegasMock } from "@/types/bodega";
 import { BarcodeScannerInput } from "@/components/scanner/barcode-scanner-input";
@@ -21,19 +21,28 @@ type FilaTraslado = Traslado & {
   destinoNombre: string;
 };
 
+type TipoMensaje = "exito" | "error";
+
 export default function TrasladosClient() {
   const [traslados, setTraslados] = useState<Traslado[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
+  const [tipoMensaje, setTipoMensaje] = useState<TipoMensaje>("exito");
   const [bodegaOrigenId, setBodegaOrigenId] = useState("");
   const [bodegaDestinoId, setBodegaDestinoId] = useState("");
   const [series, setSeries] = useState<string[]>([]);
   const [procesando, setProcesando] = useState(false);
 
-  async function cargarTraslados() {
+  function mostrarMensaje(tipo: TipoMensaje, texto: string) {
+    setTipoMensaje(tipo);
+    setMensaje(texto);
+  }
+
+  // La pantalla de carga solo se muestra la primera vez.
+  async function cargarTraslados(mostrarCarga = true) {
     try {
-      setCargando(true);
+      if (mostrarCarga) setCargando(true);
       setError("");
       const datos = await obtenerTraslados();
       setTraslados(datos);
@@ -48,18 +57,61 @@ export default function TrasladosClient() {
     void cargarTraslados();
   }, []);
 
-  function agregarSerie(codigo: string) {
+  function cambiarOrigen(nuevoOrigenId: string) {
+    setBodegaOrigenId(nuevoOrigenId);
+    // Las series agregadas se validaron contra el origen anterior.
+    setSeries([]);
+    if (bodegaDestinoId === nuevoOrigenId) setBodegaDestinoId("");
+    setMensaje("");
+  }
+
+  async function agregarSerie(codigo: string) {
     const normalizado = codigo.trim().toUpperCase();
 
     if (!normalizado) return;
 
-    if (series.includes(normalizado)) {
-      setMensaje("Esta serie ya fue agregada.");
+    if (!bodegaOrigenId) {
+      mostrarMensaje("error", "Primero selecciona la bodega de origen.");
       return;
     }
 
-    setSeries((actuales) => [...actuales, normalizado]);
-    setMensaje("");
+    try {
+      const unidad = await obtenerUnidadPorSerie(normalizado);
+
+      if (!unidad) {
+        mostrarMensaje(
+          "error",
+          `No existe una unidad con el código ${normalizado}.`
+        );
+        return;
+      }
+
+      if (unidad.estado !== "DISPONIBLE") {
+        mostrarMensaje(
+          "error",
+          `La unidad ${normalizado} no está disponible para traslado.`
+        );
+        return;
+      }
+
+      if (unidad.bodegaId !== bodegaOrigenId) {
+        mostrarMensaje(
+          "error",
+          `La unidad ${normalizado} no pertenece a la bodega de origen.`
+        );
+        return;
+      }
+
+      if (series.includes(unidad.numeroSerie)) {
+        mostrarMensaje("error", "Esta unidad ya fue agregada.");
+        return;
+      }
+
+      setSeries((actuales) => [...actuales, unidad.numeroSerie]);
+      setMensaje("");
+    } catch {
+      mostrarMensaje("error", "No se pudo validar la unidad.");
+    }
   }
 
   function quitarSerie(codigo: string) {
@@ -79,13 +131,14 @@ export default function TrasladosClient() {
         series,
       });
 
-      setMensaje("Traslado creado correctamente.");
+      mostrarMensaje("exito", "Traslado creado correctamente.");
       setBodegaOrigenId("");
       setBodegaDestinoId("");
       setSeries([]);
-      await cargarTraslados();
+      await cargarTraslados(false);
     } catch (err) {
-      setMensaje(
+      mostrarMensaje(
+        "error",
         err instanceof Error ? err.message : "No se pudo crear el traslado."
       );
     } finally {
@@ -104,10 +157,14 @@ export default function TrasladosClient() {
 
       await recibirTraslado(traslado.id);
 
-      setMensaje(`Traslado ${traslado.codigo} recibido correctamente.`);
-      await cargarTraslados();
+      mostrarMensaje(
+        "exito",
+        `Traslado ${traslado.codigo} recibido correctamente.`
+      );
+      await cargarTraslados(false);
     } catch (err) {
-      setMensaje(
+      mostrarMensaje(
+        "error",
         err instanceof Error ? err.message : "No se pudo recibir el traslado."
       );
     } finally {
@@ -145,17 +202,20 @@ export default function TrasladosClient() {
     {
       clave: "cantidad",
       titulo: "Cantidad",
-      render: (fila) => fila.cantidad,
+      alinearDerecha: true,
+      render: (fila) => (
+        <span className="tabular-nums">{fila.cantidad}</span>
+      ),
     },
     {
       clave: "estado",
       titulo: "Estado",
       render: (fila) => (
         <span
-          className={`rounded-full px-2 py-1 text-xs font-medium ${
+          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
             fila.estado === "RECIBIDO"
-              ? "bg-green-100 text-green-700"
-              : "bg-amber-100 text-amber-700"
+              ? "border-emerald-200 bg-emerald-100 text-emerald-800"
+              : "border-amber-200 bg-amber-100 text-amber-800"
           }`}
         >
           {fila.estado === "RECIBIDO" ? "Recibido" : "En tránsito"}
@@ -171,7 +231,7 @@ export default function TrasladosClient() {
             type="button"
             disabled={procesando}
             onClick={() => void confirmarRecepcion(fila)}
-            className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="min-h-11 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
           >
             Recibir
           </button>
@@ -186,8 +246,15 @@ export default function TrasladosClient() {
   }
 
   if (error) {
-    return <EstadoError mensaje={error} onReintentar={cargarTraslados} />;
+    return (
+      <EstadoError
+        mensaje={error}
+        onReintentar={() => void cargarTraslados()}
+      />
+    );
   }
+
+  const bodegasActivas = bodegasMock.filter((bodega) => bodega.activa);
 
   return (
     <div className="space-y-6">
@@ -208,17 +275,15 @@ export default function TrasladosClient() {
             Bodega de origen
             <select
               value={bodegaOrigenId}
-              onChange={(e) => setBodegaOrigenId(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 p-3"
+              onChange={(e) => cambiarOrigen(e.target.value)}
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3"
             >
               <option value="">Seleccionar origen</option>
-              {bodegasMock
-                .filter((bodega) => bodega.activa)
-                .map((bodega) => (
-                  <option key={bodega.id} value={bodega.id}>
-                    {bodega.nombre}
-                  </option>
-                ))}
+              {bodegasActivas.map((bodega) => (
+                <option key={bodega.id} value={bodega.id}>
+                  {bodega.nombre}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -227,11 +292,11 @@ export default function TrasladosClient() {
             <select
               value={bodegaDestinoId}
               onChange={(e) => setBodegaDestinoId(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 p-3"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3"
             >
               <option value="">Seleccionar destino</option>
-              {bodegasMock
-                .filter((bodega) => bodega.activa)
+              {bodegasActivas
+                .filter((bodega) => bodega.id !== bodegaOrigenId)
                 .map((bodega) => (
                   <option key={bodega.id} value={bodega.id}>
                     {bodega.nombre}
@@ -246,7 +311,7 @@ export default function TrasladosClient() {
             Escanear número de serie o IMEI
           </p>
           <BarcodeScannerInput
-            onScan={agregarSerie}
+            onScan={(codigo) => void agregarSerie(codigo)}
             placeholder="Escanea o escribe el código y presiona Enter"
             disabled={procesando}
           />
@@ -264,12 +329,14 @@ export default function TrasladosClient() {
                   key={serie}
                   className="flex items-center justify-between rounded-lg bg-slate-50 p-3"
                 >
-                  <span className="font-mono text-sm">{serie}</span>
+                  <span className="font-mono text-sm tabular-nums">
+                    {serie}
+                  </span>
                   <button
                     type="button"
                     onClick={() => quitarSerie(serie)}
                     disabled={procesando}
-                    className="text-sm font-medium text-red-600 hover:text-red-700"
+                    className="min-h-11 px-3 text-sm font-medium text-red-600 hover:text-red-700"
                   >
                     Quitar
                   </button>
@@ -288,13 +355,20 @@ export default function TrasladosClient() {
             !bodegaDestinoId ||
             series.length === 0
           }
-          className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {procesando ? "Procesando..." : "Confirmar traslado"}
         </button>
 
         {mensaje && (
-          <p className="text-sm text-slate-700" role="status">
+          <p
+            role={tipoMensaje === "error" ? "alert" : "status"}
+            className={`rounded-md border p-3 text-sm ${
+              tipoMensaje === "error"
+                ? "border-red-200 bg-red-50 text-red-800"
+                : "border-green-200 bg-green-50 text-green-800"
+            }`}
+          >
             {mensaje}
           </p>
         )}
