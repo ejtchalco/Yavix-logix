@@ -17,6 +17,7 @@ const pedidoSchema = z.object({
     clienteDocumento: z.string().trim().min(1, "Ingresa el documento del cliente."),
     clienteTelefono: z.string(),
     clienteDireccion: z.string().trim().min(1, "Ingresa la dirección del cliente."),
+    clienteCiudad: z.string().trim().min(1, "Ingresa la ciudad del cliente."),
     productoId: z.string().min(1, "Selecciona un producto."),
     cantidad: z.coerce.number().int().positive("La cantidad debe ser mayor que cero."),
 });
@@ -34,6 +35,7 @@ export default function PedidoForm() {
         clienteDocumento: "",
         clienteTelefono: "",
         clienteDireccion: "",
+        clienteCiudad: "",
         productoId: "",
         cantidad: "1",
     });
@@ -126,7 +128,7 @@ export default function PedidoForm() {
                         id="clienteNombre"
                         value={datos.clienteNombre}
                         onChange={(e) => actualizarCampo("clienteNombre", e.target.value)}
-                        className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        className="w-full rounded-md border bg-background min-h-11 min-h-11 min-h-11 px-3 py-2 text-sm"
                     />
                     {errores.clienteNombre && (
                         <p className="text-sm text-destructive">{errores.clienteNombre}</p>
@@ -141,7 +143,7 @@ export default function PedidoForm() {
                         id="clienteDocumento"
                         value={datos.clienteDocumento}
                         onChange={(e) => actualizarCampo("clienteDocumento", e.target.value)}
-                        className="w-full rounded-md border bg-background px-3 py-2 text-sm font-mono"
+                        className="w-full rounded-md border bg-background min-h-11 min-h-11 min-h-11 px-3 py-2 text-sm font-mono"
                     />
                     {errores.clienteDocumento && (
                         <p className="text-sm text-destructive">{errores.clienteDocumento}</p>
@@ -156,7 +158,7 @@ export default function PedidoForm() {
                         id="clienteTelefono"
                         value={datos.clienteTelefono}
                         onChange={(e) => actualizarCampo("clienteTelefono", e.target.value)}
-                        className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        className="w-full rounded-md border bg-background min-h-11 min-h-11 min-h-11 px-3 py-2 text-sm"
                     />
                 </div>
 
@@ -168,10 +170,26 @@ export default function PedidoForm() {
                         id="clienteDireccion"
                         value={datos.clienteDireccion}
                         onChange={(e) => actualizarCampo("clienteDireccion", e.target.value)}
-                        className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        className="w-full rounded-md border bg-background min-h-11 px-3 py-2 text-sm"
                     />
                     {errores.clienteDireccion && (
                         <p className="text-sm text-destructive">{errores.clienteDireccion}</p>
+                    )}
+                </div>
+
+                <div className="space-y-2">
+                    <label htmlFor="clienteCiudad" className="text-sm font-medium">
+                        Ciudad *
+                    </label>
+                    <input
+                        id="clienteCiudad"
+                        value={datos.clienteCiudad}
+                        onChange={(e) => actualizarCampo("clienteCiudad", e.target.value)}
+                        placeholder="Ej. Quito"
+                        className="w-full rounded-md border bg-background min-h-11 px-3 py-2 text-sm"
+                    />
+                    {errores.clienteCiudad && (
+                        <p className="text-sm text-destructive">{errores.clienteCiudad}</p>
                     )}
                 </div>
             </section>
@@ -187,7 +205,7 @@ export default function PedidoForm() {
                         id="productoId"
                         value={datos.productoId}
                         onChange={(e) => actualizarCampo("productoId", e.target.value)}
-                        className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        className="w-full rounded-md border bg-background min-h-11 min-h-11 px-3 py-2 text-sm"
                     >
                         <option value="">Selecciona un producto</option>
                         {productos.map((producto) => (
@@ -212,7 +230,7 @@ export default function PedidoForm() {
                         step="1"
                         value={datos.cantidad}
                         onChange={(e) => actualizarCampo("cantidad", e.target.value)}
-                        className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        className="w-full rounded-md border bg-background min-h-11 min-h-11 px-3 py-2 text-sm"
                     />
                     {errores.cantidad && (
                         <p className="text-sm text-destructive">{errores.cantidad}</p>
@@ -245,7 +263,7 @@ export default function PedidoForm() {
             )}
 
             <div className="flex flex-wrap justify-end gap-3">
-                <Button
+                <Button className="min-h-11"
                     type="button"
                     variant="outline"
                     onClick={() => router.push("/pedidos")}
@@ -253,7 +271,7 @@ export default function PedidoForm() {
                     Cancelar
                 </Button>
 
-                <Button type="submit" disabled={guardando || productos.length === 0}>
+                <Button className="min-h-11" type="submit" disabled={guardando || productos.length === 0}>
                     {guardando ? "Registrando..." : "Registrar pedido"}
                 </Button>
             </div>

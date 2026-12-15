@@ -1,9 +1,9 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
-import { puedeVerCostos } from "@/lib/permissions";
+import { puedeVerCostos, puedeVerModulo } from "@/lib/permissions";
 import { useRol } from "@/lib/rol-context";
 
 import { obtenerCompras } from "@/lib/services/compras.service";
@@ -21,7 +21,6 @@ import {
 import { EstadoChip } from "@/components/shared/estado_chip";
 
 export default function ComprasPage() {
-  // TODO: Aplicar puedeVerModulo(rol, "compras") cuando se integre el middleware del PR #20.
   const rol = useRol();
   const mostrarCostos = puedeVerCostos(rol);
 
@@ -100,6 +99,18 @@ export default function ComprasPage() {
       titulo: "Estado",
       render: (compra) => <EstadoChip estado={compra.estado} />,
     },
+    {
+      clave: "acciones",
+      titulo: "Acciones",
+      render: (compra) => (
+        <Link
+          href={`/compras/${compra.id}`}
+          className="font-medium text-blue-600 hover:text-blue-800 hover:underline"
+        >
+          Ver detalle
+        </Link>
+      ),
+    },
   ];
 
   if (mostrarCostos) {
@@ -115,18 +126,45 @@ export default function ComprasPage() {
     });
   }
 
+  // Acceso solo ADMIN y COMPRAS (puedeVerModulo). El middleware también redirige.
+  // BACKEND: al conectar el servicio real, el servidor debe validar el rol.
+  if (!puedeVerModulo(rol, "compras")) {
+    return (
+      <div className="mx-auto max-w-xl space-y-4 rounded-lg border border-slate-200 bg-white p-6">
+        <h1 className="text-lg font-semibold text-slate-900">
+          Acceso restringido
+        </h1>
+        <p className="text-sm text-slate-600">
+          No tienes permisos para ver el módulo de compras.
+        </p>
+        <Link
+          href="/catalogo"
+          className="inline-block min-h-11 py-2.5 text-sm font-medium text-indigo-600 hover:underline"
+        >
+          Volver al catálogo
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm text-slate-500">
-          Módulos / Compras
-        </p>
+        <p className="text-sm text-slate-500">Módulos / Compras</p>
         <h1 className="text-2xl font-semibold text-slate-900">
           Órdenes de compra
         </h1>
         <p className="mt-1 text-sm text-slate-600">
           Consulta las órdenes de compra, sus proveedores y bodegas de destino.
         </p>
+        <div className="mt-4">
+          <Link
+            href="/compras/nueva"
+            className="inline-flex min-h-11 items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            + Nueva compra
+          </Link>
+        </div>
       </div>
 
       {cargando ? (

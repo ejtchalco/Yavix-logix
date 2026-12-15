@@ -1,19 +1,22 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { DataTable, type Columna } from "@/components/shared/data_table";
 import { EstadoChip, type EstadoRma } from "@/components/shared/estado_chip";
 import { EstadoCarga } from "@/components/shared/estado_carga";
 import { EstadoError } from "@/components/shared/estado_error";
 import { EstadoVacio } from "@/components/shared/estado_vacio";
+import { puedeVerModulo } from "@/lib/permissions";
+import { useRol } from "@/lib/rol-context";
 import { obtenerCasosRMA } from "@/lib/services/rma.service";
 import type { CasoRMAListado } from "@/types/rma";
 
-// TODO: validar el acceso con puedeVerModulo(rol, "rma").
-// RMA corresponde a ADMIN y POSTVENTA. Depende del middleware de sesión
-// por rol del PR #20: https://github.com/ejtchalco/Yavix-logix/pull/20.
+// Acceso solo ADMIN y POSTVENTA (puedeVerModulo). El middleware también redirige.
+// BACKEND: al conectar el servicio real, el servidor debe validar el rol.
 
 export default function RmaPage() {
+  const rol = useRol();
   const [casos, setCasos] = useState<CasoRMAListado[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +99,25 @@ export default function RmaPage() {
     []
   );
 
+  if (!puedeVerModulo(rol, "rma")) {
+    return (
+      <div className="mx-auto max-w-xl space-y-4 rounded-lg border border-slate-200 bg-white p-6">
+        <h1 className="text-lg font-semibold text-slate-900">
+          Acceso restringido
+        </h1>
+        <p className="text-sm text-slate-600">
+          No tienes permisos para ver el módulo de RMA.
+        </p>
+        <Link
+          href="/catalogo"
+          className="inline-block min-h-11 py-2.5 text-sm font-medium text-indigo-600 hover:underline"
+        >
+          Volver al catálogo
+        </Link>
+      </div>
+    );
+  }
+
   const totalCasos = casos.length;
 
   const enProceso = casos.filter(
@@ -175,7 +197,7 @@ export default function RmaPage() {
             onChange={(e) =>
               setFiltroEstado(e.target.value as EstadoRma | "TODOS")
             }
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 sm:max-w-xs"
+            className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm outline-none focus:border-blue-500 sm:max-w-xs"
           >
             <option value="TODOS">Todos los estados</option>
             <option value="RECIBIDO_CLIENTE">Recibido del cliente</option>
