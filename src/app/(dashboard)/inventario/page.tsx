@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,31 +5,26 @@ import { DataTable, type Columna } from "@/components/shared/data_table";
 import {
   obtenerUnidades,
 } from "@/lib/services/inventario.service";
-import { obtenerProductos } from "@/lib/services/productos.service";
+import { obtenerProductosSinCostos } from "@/lib/services/productos.service";
+import { EstadoCarga } from "@/components/shared/estado_carga";
+import { EstadoChip } from "@/components/shared/estado_chip";
+import { EstadoError } from "@/components/shared/estado_error";
+import { EstadoVacio } from "@/components/shared/estado_vacio";
 import { bodegasMock } from "@/types/bodega";
 import type { UnidadFisica } from "@/types/unidad-fisica";
-import type { Producto } from "@/types/producto";
+import type { ProductoSinCostos } from "@/types/producto";
 import { useRol } from "@/lib/rol-context";
 import { puedeVerCostos } from "@/lib/permissions";
-
-const etiquetasEstado: Record<string, string> = {
-  EN_TRANSITO: "En tránsito",
-  DISPONIBLE: "Disponible",
-  RESERVADO: "Reservado",
-  DESPACHADO: "Despachado",
-  EN_RMA_CLIENTE: "RMA cliente",
-  EN_RMA_PROVEEDOR: "RMA proveedor",
-  BAJA: "Baja",
-};
 
 export default function InventarioPage() {
   const rol = useRol();
   const mostrarCostos = puedeVerCostos(rol);
 
   const [unidades, setUnidades] = useState<UnidadFisica[]>([]);
-  const [productos, setProductos] = useState<Producto[]>([]);
+  const [productos, setProductos] = useState<ProductoSinCostos[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     let activo = true;
@@ -43,7 +37,7 @@ export default function InventarioPage() {
         const [unidadesObtenidas, productosObtenidos] =
           await Promise.all([
             obtenerUnidades(),
-            obtenerProductos(),
+            obtenerProductosSinCostos(),
           ]);
 
         if (activo) {
@@ -66,7 +60,7 @@ export default function InventarioPage() {
     return () => {
       activo = false;
     };
-  }, []);
+  }, [intento]);
 
   const columnas: Columna<UnidadFisica>[] = [
     {
@@ -98,11 +92,7 @@ export default function InventarioPage() {
     {
       clave: "estado",
       titulo: "Estado",
-      render: (unidad) => (
-        <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-          {etiquetasEstado[unidad.estado] ?? unidad.estado}
-        </span>
-      ),
+      render: (unidad) => <EstadoChip estado={unidad.estado} />,
     },
     ...(mostrarCostos
       ? [
@@ -134,13 +124,17 @@ export default function InventarioPage() {
       </div>
 
       {cargando ? (
-        <p className="text-sm text-slate-500">
-          Cargando inventario...
-        </p>
+        <EstadoCarga mensaje="Cargando inventario..." />
       ) : error ? (
-        <div role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
+        <EstadoError
+          mensaje={error}
+          onReintentar={() => setIntento((actual) => actual + 1)}
+        />
+      ) : unidades.length === 0 ? (
+        <EstadoVacio
+          titulo="No hay unidades en el inventario"
+          descripcion="Las unidades recibidas aparecerán en este listado."
+        />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -179,11 +173,12 @@ export default function InventarioPage() {
                 unidad.imei ?? "",
                 producto?.nombre ?? "",
                 producto?.sku ?? "",
-                unidad.bodegaId,
-                unidad.estado,
+                bodegasMock.find((b) => b.id === unidad.bodegaId)?.nombre ?? "",
+                bodegasMock.find((b) => b.id === unidad.bodegaId)?.codigo ?? "",
+                unidad.estado.replaceAll("_", " "),
               ].join(" ");
             }}
-            placeholderBusqueda="Buscar por serie, IMEI o producto..."
+            placeholderBusqueda="Buscar por serie, IMEI, SKU, producto o bodega..."
           />
         </>
       )}
